@@ -1,0 +1,11 @@
+{
+  "id": "GHSA-jfmj-5v4g-7637",
+  "aliases": [
+    "CVE-2024-5569",
+    "PYSEC-2026-2074"
+  ],
+  "summary": "zipp Denial of Service vulnerability",
+  "database_specific": {
+    "severity": "MODERATE"
+  }
+}

@@ -1,0 +1,9 @@
+exit 1
+from-git 1.0.0 (uv.lock) does not come from pypi.org
+from-host 1.0.0 (uv.lock) downloads from outside files.pythonhosted.org
+from-index 1.0.0 (uv.lock) does not come from pypi.org
+no-hash 1.0.0 (uv.lock) has no sha256 hash
+no-wheel 1.0.0 (uv.lock) has no wheel
+zipp 3.18.0 (uv.lock) has known vulnerability GHSA-jfmj-5v4g-7637
+! PYSEC
+! six 1.17.0

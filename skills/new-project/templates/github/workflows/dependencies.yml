@@ -1,0 +1,44 @@
+# Checks the project's dependencies when they change, and once a week because
+# malware and vulnerabilities are often reported after a version is installed.
+# What each failure means is in .agents/skills/dependencies/SKILL.md.
+name: Dependencies
+
+on:
+  pull_request:
+    paths: &paths
+      {{DEPENDENCY_PATHS}}
+      - bin/audit-dependencies*
+      - bin/check-dependencies*
+      - bin/lib/**
+      - .github/workflows/dependencies.yml
+  push:
+    branches: [main]
+    paths: *paths
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Packages that were already in the base lockfile only warn about known
+      # vulnerabilities. The weekly and manual runs have no base, and neither
+      # does a first push, whose "before" commit does not exist.
+      - name: Malware, sources, vulnerabilities and install scripts
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: bin/audit-dependencies --base "$BASE"
+
+      - name: Stable releases at least 3 days old
+        if: ${{ !cancelled() }}
+        run: bin/check-dependencies

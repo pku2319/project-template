@@ -1,0 +1,4 @@
+exit 1
+Gemfile.lock has no CHECKSUMS section
+rake 12.3.2 (Gemfile.lock) has known vulnerability
+minimist 1.2.5 (package-lock.json) has known vulnerability

@@ -1,0 +1,7 @@
+{
+  "id": "GHSA-g7r4-m6w7-qqqr",
+  "summary": "esbuild allows arbitrary file read when running the development server on Windows",
+  "database_specific": {
+    "severity": "LOW"
+  }
+}

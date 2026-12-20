@@ -1,0 +1,6 @@
+exit 1
+from-git 1.0.0 (Gemfile.lock) does not come from rubygems.org (https://github.com/acme/from-git.git)
+from-path 1.0.0 (Gemfile.lock) does not come from rubygems.org (../from-path)
+private 1.0.0 (Gemfile.lock) does not come from rubygems.org (https://gems.example.com/)
+racc 1.8.1 (Gemfile.lock) has no sha256 hash
+! ffi 1.17.0 (Gemfile.lock) has no

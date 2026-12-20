@@ -1,0 +1,11 @@
+{
+  "id": "GHSA-hp87-p4gw-j4gq",
+  "aliases": [
+    "CVE-2022-28948",
+    "GO-2022-0603"
+  ],
+  "summary": "gopkg.in/yaml.v3 Denial of Service",
+  "database_specific": {
+    "severity": "HIGH"
+  }
+}

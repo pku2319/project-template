@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "app",
+    },
+  },
+  "packages": {
+    "@types/ms": ["@types/ms@0.7.34", "", {}, "sha512-x"],
+
+    "ms": ["ms@2.1.3", "", { "dependencies": { "a": "1" } }, "sha512-x"],
+
+    "shared": ["shared@workspace:packages/shared"],
+  }
+}

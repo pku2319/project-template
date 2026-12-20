@@ -1,0 +1,6 @@
+exit 1
+from-git https://codeload.github.com/acme/from-git/tar.gz/abc (pnpm-lock.yaml) does not come from the npm registry
+from-host 1.0.0 (pnpm-lock.yaml) does not come from registry.npmjs.org (https://npm.example.com/from-host-1.0.0.tgz)
+no-hash 1.0.0 (pnpm-lock.yaml) has no integrity hash
+scripted 1.0.0 (pnpm-lock.yaml) runs an install script
+! ms 2.1.3

@@ -1,0 +1,6 @@
+exit 1
+github.com/acme/local v1.0.0 (go.sum) is replaced by a local folder (./local)
+github.com/acme/nohash v1.0.0 (go.sum) has no hash in go.sum
+gopkg.in/yaml.v3 v3.0.0 (go.sum) has known vulnerability
+! github.com/acme/forked
+! github.com/google/uuid v1.6.0

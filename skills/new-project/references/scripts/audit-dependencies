@@ -1,0 +1,280 @@
+#!/usr/bin/env bash
+# Checks every package in the lockfiles for malware, untrusted sources, known
+# vulnerabilities and install scripts. bin/check-dependencies covers the stable
+# release and release age rules.
+#
+#   bin/audit-dependencies                  treat every package as new
+#   bin/audit-dependencies --base <git ref> compare with the lockfiles at <git ref>
+#
+# A package counts as changed when its name and version are not in the base
+# lockfile. Without --base, or when the ref does not exist, all of them do.
+#
+# Fails on:
+#   - any package OSV (osv.dev) lists as malware; no exception is possible
+#   - any package from outside the official registry, or without a hash
+#   - a known vulnerability in a changed package
+#   - an install script in a changed package, where the lockfile records it
+#   - a lockfile it cannot read, or OSV being unreachable
+#
+# Warns about known vulnerabilities in unchanged packages, and exceptions past
+# their date.
+#
+# An exception the user approved goes in bin/audit-dependencies.allow, one per
+# line: "<name>@<version>  <advisory id | install-script | source>  <reason>
+# <YYYY-MM-DD to look at it again>".
+#
+# Each file in bin/lib/audit/ covers one package manager. It sets DEPS_PM,
+# DEPS_ECO, DEPS_MANIFEST, DEPS_LOCK and AUDIT_OSV_ECOSYSTEM, and defines
+# audit_scan <folder>, which prints one line per package in that folder's
+# lockfile, separated by tabs:
+#   name, version, what is wrong with its source, why it runs install code
+# with "-" for nothing. It can also set AUDIT_REQUIRES (the file that must
+# exist, if not the lockfile), AUDIT_FILES (the files audit_scan_base reads, if
+# not the lockfile), and define audit_scan_base <folder> and audit_warnings.
+#
+# Written for bash 3.2 and jq 1.6, like lib/dependencies.bash.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+# shellcheck source=lib/dependencies.bash
+. bin/lib/dependencies.bash
+
+AUDIT_ALLOW_FILE=bin/audit-dependencies.allow
+AUDIT_BATCH_SIZE=500
+AUDIT_MAX_PAGES=20
+
+base=''
+case ${1:-} in
+  '') ;;
+  --base) base=${2:-} ;;
+  *)
+    echo "Usage: bin/audit-dependencies [--base <git ref>]" >&2
+    exit 1
+    ;;
+esac
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+problems=()
+warnings=()
+total=0
+
+if [ -n "$base" ] && ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null 2>&1; then
+  warnings+=("$base is not a commit in this repository, so every package was treated as new")
+  base=''
+fi
+
+# True when the allow file lists name@version ($1) with any of the kinds in $2,
+# separated by commas.
+is_allowed() {
+  [ -f "$AUDIT_ALLOW_FILE" ] || return 1
+  awk -v package="$1" -v kinds="$2" '
+    BEGIN { n = split(kinds, k, ",") }
+    $1 == package { for (i = 1; i <= n; i++) if ($2 == k[i]) found = 1 }
+    END { exit !found }' "$AUDIT_ALLOW_FILE"
+}
+
+# Looks up the "name<tab>version" lines of $1 in OSV and prints
+# "name<tab>version<tab>advisory id" lines. OSV splits long answers into pages,
+# so anything it has more of is asked for again with the token it gave.
+osv_lookup() {
+  local queries=$1 page=0 body response
+  jq -Rc --arg e "$AUDIT_OSV_ECOSYSTEM" 'split("\t")
+    | {package: {name: .[0], ecosystem: $e}, version: .[1]}' "$queries" >"$work/queries"
+  while [ -s "$work/queries" ]; do
+    page=$((page + 1))
+    [ $page -le $AUDIT_MAX_PAGES ] || return 1
+    body=$(jq -sc '{queries: .}' "$work/queries")
+    response=$(deps_http "$DEPS_OSV/querybatch" "$body") || return 1
+    jq -c --slurpfile q "$work/queries" '
+      (.results // []) as $r
+      | if ($r | length) != ($q | length) then error("unexpected answer from OSV") else . end
+      | range($q | length) | {q: $q[.], r: ($r[.] // {})}' <<<"$response" >"$work/answers" || return 1
+    jq -r '.q as $q | .r.vulns[]? | [$q.package.name, $q.version, .id] | @tsv' "$work/answers"
+    jq -c 'select(.r.next_page_token) | .q + {page_token: .r.next_page_token}' "$work/answers" >"$work/queries"
+  done
+}
+
+# Fetches the advisories whose ids are in $1, 8 at a time, into $work/advisories.
+# One that cannot be fetched is still reported, by its id alone.
+fetch_advisories() {
+  local id count=0
+  mkdir -p "$work/advisories"
+  while read -r id; do
+    (deps_http "$DEPS_OSV/vulns/$id" | jq -c . >"$work/advisories/$(deps_key "$id")" 2>/dev/null || rm -f "$work/advisories/$(deps_key "$id")") &
+    count=$((count + 1))
+    if [ $((count % 8)) -eq 0 ]; then wait; fi
+  done <"$1"
+  wait
+}
+
+# Turns "name version id" lines into one line per distinct advisory:
+#   name, version, "malware" or "vulnerability", id, all its ids, description
+# The same vulnerability is often listed under several ids, so ids that name
+# each other as aliases become one line. Text from OSV is written by other
+# people, so control characters are dropped.
+describe_findings() {
+  find "$work/advisories" -type f -exec cat {} + |
+    jq -rs --rawfile found "$1" '
+      (map(select(type == "object" and .id != null) | {key: .id, value: .}) | from_entries) as $details
+      | [$found | split("\n")[] | select(. != "") | split("\t")] | unique | group_by(.[0:2])[]
+      | (map(.[2])) as $ids
+      | (map(select(.[2] | startswith("MAL-")))) as $malware
+      | if ($malware | length) > 0 then $malware else . end
+      | reduce .[] as $f ([];
+          ($details[$f[2]] // {}) as $d
+          | ([$f[2]] + ($d.aliases // [])) as $names
+          | if any(.[]; .names | any(. as $n | $names | index($n))) then
+              map(if (.names | any(. as $n | $names | index($n))) then .names = (.names + $names | unique) else . end)
+            else
+              . + [{name: $f[0], version: $f[1], id: $f[2], names: $names,
+                severity: ($d.database_specific.severity? // ""),
+                summary: ($d.summary // ($d.details // "" | split("\n")[0]) | .[0:200])}]
+            end)
+      | .[]
+      | [.name, .version, (if .id | startswith("MAL-") then "malware" else "vulnerability" end), .id,
+          (.names | join(",")),
+          ((if (.severity | type) == "string" and .severity != "" then " (" + (.severity | ascii_downcase) + " severity)" else "" end)
+            + (if .summary != "" then ": " + .summary else "" end) | gsub("[[:cntrl:]]"; " "))]
+      | join("\t")'
+}
+
+# Puts the base version of the files the scan needs in $work/base. Fails when
+# the lockfile did not exist there.
+checkout_base() {
+  local file
+  rm -rf "$work/base"
+  mkdir -p "$work/base"
+  git cat-file -e "$base:./$DEPS_LOCK" 2>/dev/null || return 1
+  for file in $AUDIT_FILES; do
+    git show "$base:./$file" >"$work/base/$file" 2>/dev/null || return 1
+  done
+}
+
+audit_one() {
+  local name version source script changed kind id names text label
+  if [ ! -f "$AUDIT_REQUIRES" ]; then
+    problems+=("$AUDIT_REQUIRES is missing, so its packages cannot be checked; install the dependencies and commit it")
+    return 0
+  fi
+  if ! audit_scan . >"$work/scan" 2>"$work/scan.err"; then
+    problems+=("could not read $DEPS_LOCK: $(head -3 "$work/scan.err" | tr '\n' ' ')")
+    return 0
+  fi
+
+  : >"$work/known"
+  if [ -n "$base" ] && checkout_base; then
+    if ! audit_scan_base "$work/base" >"$work/known" 2>/dev/null; then
+      warnings+=("could not read $DEPS_LOCK at $base, so every package in it was treated as new")
+      : >"$work/known"
+    fi
+  fi
+  awk -F'\t' -v OFS='\t' -v known="$work/known" '
+    BEGIN { while ((getline line <known) > 0) { split(line, f, "\t"); seen[f[1] "\t" f[2]] = 1 } }
+    { print $0, (($1 "\t" $2) in seen ? "no" : "yes") }' "$work/scan" | sort -u >"$work/packages"
+  cut -f1,2 "$work/packages" | sort -u >"$work/names"
+  total=$((total + $(wc -l <"$work/names")))
+
+  while IFS=$'\t' read -r name version source script changed; do
+    label="$name $version ($DEPS_LOCK)"
+    if [ "$source" != - ] && ! is_allowed "$name@$version" source; then
+      problems+=("$label $source")
+    fi
+    if [ "$script" != - ] && [ "$changed" = yes ] && ! is_allowed "$name@$version" install-script; then
+      problems+=("$label $script; read what it does, and ask the user before allowing it")
+    fi
+  done <"$work/packages"
+
+  if declare -F audit_warnings >/dev/null; then
+    while IFS= read -r text; do warnings+=("$text"); done < <(audit_warnings)
+  fi
+
+  : >"$work/found"
+  rm -f "$work"/batch.*
+  split -l $AUDIT_BATCH_SIZE "$work/names" "$work/batch."
+  for batch in "$work"/batch.*; do
+    [ -f "$batch" ] || continue
+    if ! osv_lookup "$batch" >>"$work/found" 2>/dev/null; then
+      problems+=("could not get an answer from OSV (api.osv.dev), so the packages in $DEPS_LOCK were not all checked for malware and vulnerabilities; run this again")
+      break
+    fi
+  done
+  [ -s "$work/found" ] || return 0
+
+  cut -f3 "$work/found" | sort -u >"$work/ids"
+  fetch_advisories "$work/ids"
+  describe_findings "$work/found" >"$work/findings"
+  while IFS=$'\t' read -r name version kind id names text; do
+    label="$name $version ($DEPS_LOCK)"
+    if [ "$kind" = malware ]; then
+      problems+=("$label is reported as malware by $id$text; remove it, and tell the user, because it may already have run")
+    elif is_allowed "$name@$version" "$names"; then
+      continue
+    elif awk -F'\t' -v n="$name" -v v="$version" '$1 == n && $2 == v { found = 1 } END { exit !found }' "$work/known"; then
+      warnings+=("$label has known vulnerability $id$text")
+    else
+      problems+=("$label has known vulnerability $id$text")
+    fi
+  done <"$work/findings"
+}
+
+audited=0
+for file in bin/lib/audit/*.bash; do
+  [ -f "$file" ] || continue
+  audited=1
+  DEPS_PM='' DEPS_ECO='' DEPS_MANIFEST='' DEPS_LOCK='' AUDIT_OSV_ECOSYSTEM='' AUDIT_REQUIRES='' AUDIT_FILES=''
+  unset -f audit_scan audit_warnings
+  audit_scan_base() { audit_scan "$1"; }
+  # shellcheck source=/dev/null
+  . "$file"
+  : "${AUDIT_REQUIRES:=$DEPS_LOCK}" "${AUDIT_FILES:=$DEPS_LOCK}"
+  audit_one
+done
+if [ $audited -eq 0 ]; then
+  problems+=("bin/lib/audit has no package manager files, so nothing was checked")
+fi
+
+if [ -f "$AUDIT_ALLOW_FILE" ]; then
+  today=$(deps_date "$(deps_now)")
+  while read -r entry kind rest || [ -n "$entry" ]; do
+    case $entry in '' | '#'*) continue ;; esac
+    until=$(grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$' <<<"$rest" | tr -d '[:space:]' || true)
+    case $kind in
+      MAL-*) warnings+=("the exception for $entry in $AUDIT_ALLOW_FILE does nothing, because malware cannot be allowed; remove it") ;;
+      *)
+        if [ -z "$until" ]; then
+          warnings+=("the exception for $entry ($kind) in $AUDIT_ALLOW_FILE has no date to look at it again; add one")
+        elif ! [[ $today < $until ]]; then
+          warnings+=("the exception for $entry ($kind) in $AUDIT_ALLOW_FILE was due another look on $until; remove it, or ask the user to renew it")
+        fi
+        ;;
+    esac
+  done <"$AUDIT_ALLOW_FILE"
+fi
+
+print_list() {
+  local heading=$1
+  shift
+  echo "$heading"
+  printf '  - %s\n' "$@"
+}
+
+{
+  if [ ${#problems[@]} -gt 0 ]; then
+    print_list "Dependency audit failed (see .agents/skills/dependencies/SKILL.md):" "${problems[@]}"
+  else
+    echo "Dependency audit passed for $total packages."
+  fi
+  if [ ${#warnings[@]} -gt 0 ]; then
+    echo
+    print_list "Warnings:" "${warnings[@]}"
+  fi
+} >"$work/report"
+
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$work/report" >>"$GITHUB_STEP_SUMMARY"; fi
+if [ ${#problems[@]} -gt 0 ]; then
+  cat "$work/report" >&2
+  exit 1
+fi
+cat "$work/report"

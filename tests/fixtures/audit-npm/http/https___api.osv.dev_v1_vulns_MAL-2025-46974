@@ -1,0 +1,12 @@
+{
+  "id": "MAL-2025-46974",
+  "aliases": [
+    "CVE-2025-59144",
+    "GHSA-4x49-vf9v-38px",
+    "GHSA-8mgj-vmr8-frr6"
+  ],
+  "summary": "Malicious code in debug (npm)",
+  "database_specific": {
+    "severity": null
+  }
+}

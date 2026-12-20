@@ -1,0 +1,5 @@
+exit 1
+from-git 1.0.0 (Cargo.lock) does not come from crates.io (git+https://github.com/acme/from-git#abc)
+from-registry 1.0.0 (Cargo.lock) does not come from crates.io
+no-checksum 1.0.0 (Cargo.lock) has no checksum
+! itoa 1.0.15

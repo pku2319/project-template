@@ -1,0 +1,31 @@
+version = 1
+revision = 5
+requires-python = ">=3.15"
+
+[[package]]
+name = "iniconfig"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/iniconfig-2.0.0.tar.gz", hash = "sha256:00", size = 1 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/aa/iniconfig-2.0.0-py3-none-any.whl", hash = "sha256:00", size = 1 },
+]
+
+[[package]]
+name = "six"
+version = "1.17.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/six-1.17.0.tar.gz", hash = "sha256:00", size = 1 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/aa/six-1.17.0-py3-none-any.whl", hash = "sha256:00", size = 1 },
+]
+
+[[package]]
+name = "app"
+version = "0.1.0"
+source = { editable = "." }
+
+[package.metadata]
+requires-dist = [
+    { name = "six", specifier = ">=1.17.0" },
+]

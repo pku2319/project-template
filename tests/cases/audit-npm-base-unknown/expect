@@ -1,0 +1,3 @@
+exit 1
+every package was treated as new
+esbuild 0.28.0 (package-lock.json) runs an install script

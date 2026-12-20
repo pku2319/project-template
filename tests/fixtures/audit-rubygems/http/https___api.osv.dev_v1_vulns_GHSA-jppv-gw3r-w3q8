@@ -1,0 +1,10 @@
+{
+  "id": "GHSA-jppv-gw3r-w3q8",
+  "aliases": [
+    "CVE-2020-8130"
+  ],
+  "summary": "OS Command Injection in Rake",
+  "database_specific": {
+    "severity": "MODERATE"
+  }
+}

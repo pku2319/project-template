@@ -1,0 +1,8 @@
+exit 1
+from-git 1.0.0 (package-lock.json) does not come from registry.npmjs.org (git+ssh://git@github.com/acme/from-git.git#abc)
+from-host 1.0.0 (package-lock.json) does not come from registry.npmjs.org
+no-hash 1.0.0 (package-lock.json) has no integrity hash
+no-url 1.0.0 (package-lock.json) has no download URL
+other-name 1.0.0 (package-lock.json) downloads a different package
+other-version 1.0.1 (package-lock.json) downloads a different version
+! allowed-host

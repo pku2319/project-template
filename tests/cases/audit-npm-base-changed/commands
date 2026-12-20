@@ -1,0 +1,3 @@
+git init -q . && git add -A && git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm base
+mv new-lock.json package-lock.json
+bin/audit-dependencies --base HEAD

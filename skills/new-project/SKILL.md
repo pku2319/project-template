@@ -19,7 +19,7 @@ The run is long, so the user should always know where they are and how much is l
 
 ## Placeholders
 
-Templates contain `{{UPPER_SNAKE}}` placeholders. Fill every one with real, project specific content. `{{TEMPLATE_VERSION}}` is the exception: fill it with the contents of the `VERSION` file next to this one, so each project records which version of this skill made it. A placeholder you cannot fill means phase 1 missed a question: ask rather than guess, then add that question to phase 1 of this skill so future runs gather it up front. Before each commit, run `grep -rn '{{' AGENTS.md README.md bin/setup .agents/` in the project (skip any file not created yet); it must return nothing.
+Templates contain `{{UPPER_SNAKE}}` placeholders. Fill every one with real, project specific content. `{{TEMPLATE_VERSION}}` is the exception: fill it with the contents of the `VERSION` file next to this one, so each project records which version of this skill made it. A placeholder you cannot fill means phase 1 missed a question: ask rather than guess, then add that question to phase 1 of this skill so future runs gather it up front. Before each commit, run `grep -rnE '\{\{[A-Z_]+\}\}' AGENTS.md README.md bin/setup .agents/ .github/` in the project (skip any file not created yet); it must return nothing. The `${{ }}` expressions in the workflow are GitHub's own and stay.
 
 Write all generated text in line with the Communication Style section of the AGENTS.md template: no coined hyphenated compound modifiers, plain prose instead.
 
@@ -66,9 +66,14 @@ Ask one step at a time, in the order below, and wait for the answer before movin
 3. **Install the stack in place.** Run the generator or init command inside the current folder (`uv init .`, `npm create vite@<version> .`, `rails new .`, and so on), because many generators otherwise create a nested folder or a nested git repo. Pin the chosen versions in the files the ecosystem expects (`.python-version`, `.tool-versions`, `.nvmrc`, `engines`, `.ruby-version`, `go.mod`).
 4. **Make sure `.gitignore` exists** and covers dependency folders, virtual environments, build output, env files and OS files before the first commit, plus `.dependency-cache/`, where the dependency scripts cache publish dates. Use the generator's file if it made one and extend it if needed.
 5. **Copy the dependency scripts.** Copy `references/scripts/check-dependencies` and `references/scripts/dependency-report` to `bin/` (`chmod +x`), and `references/scripts/lib/dependencies.bash` to `bin/lib/`. Copy `references/claude-settings.json` to `.claude/settings.json` (merge it if the file exists), so a Claude Code hook runs `bin/check-dependencies --hook` after any command or edit that changes dependencies. Run `bin/check-dependencies` now and after every later install in this run. A failure means a package breaks the stable releases or release age rule, so pin it back before going on. List any warning in the final report.
-6. **Verify it runs.** Start the app or run the hello world entry point once and confirm the output. Fix problems now; a broken first commit poisons everything after it.
-7. Keep a running log of every command you ran, every choice made and why. Phase 3 turns it into `bin/setup` and the decision log.
-8. Commit: `git add -A && git commit -m "Install <stack summary>"`, listing the versions in the body.
+6. **Add the dependency audit.** Copy `references/scripts/audit-dependencies` to `bin/` (`chmod +x`), and from `references/scripts/audit/` only the files for the package managers this project uses to `bin/lib/audit/` (both `bundler.bash` and `npm.bash` for a Rails app that also uses npm, for example). The script runs every file in that folder, so an extra one would fail for want of its lockfile. Make sure `.gitignore` does not exclude the lockfile. Copy `templates/github/workflows/dependencies.yml` to `.github/workflows/dependencies.yml`:
+   - Replace `{{DEPENDENCY_PATHS}}` with one `- <file>` line for each of this project's dependency files, indented like the lines below it: the manifest, the lockfile, and the file holding the release age setting. For npm that is `package.json`, `package-lock.json` and `.npmrc`. Leave out files from other stacks.
+   - If the project's branch is not `main`, change `branches` to match.
+
+   Then run `bin/audit-dependencies`. It treats every package as new, so it fails on each known vulnerability and, where the lockfile records them, each install script. Fix what a different version or package fixes. Malware, and anything left that needs an exception, is one of the unexpected cases where you stop and ask the user: show what it found and, for an install script, what it does. Never add an exception on your own. Run the audit again after the installs in phase 4.
+7. **Verify it runs.** Start the app or run the hello world entry point once and confirm the output. Fix problems now; a broken first commit poisons everything after it.
+8. Keep a running log of every command you ran, every choice made and why. Phase 3 turns it into `bin/setup` and the decision log.
+9. Commit: `git add -A && git commit -m "Install <stack summary>"`, listing the versions in the body.
 
 ## Phase 3: AGENTS.md, bin/setup, install skill and README
 
@@ -110,7 +115,7 @@ Copy `templates/dependencies-skill/SKILL.md` to `.agents/skills/dependencies/SKI
 - `{{FINISHED_NOTE}}`: where a finished library note goes in this stack, with the example from the entry.
 - `{{EXCEPTION_NOTE}}`: how the package manager makes an approved exception. For Go, say there is nothing to change there.
 
-Run `bin/check-dependencies` once more and confirm it passes.
+Run `bin/check-dependencies` and `bin/audit-dependencies` once more and confirm both pass.
 
 ### README.md
 If the generator wrote a README, replace it with `templates/README.md` filled in (keep anything useful from the generated one). The Installation section must explain both routes: the install skill through a coding agent (`/install` in Claude Code), and running `bin/setup` directly for people not using an agent. Keep the "Built using skill project-template" line at the very bottom, below any sections added later.
@@ -120,7 +125,7 @@ Run the placeholder grep, then commit: `git commit -m "Add AGENTS.md, README, bi
 ## Phase 4: Testing suite
 
 1. **Use the tools chosen in phase 1.** For any skipped category, write the reason in its AGENTS.md section instead of a tool.
-2. **Install and configure** each tool as a development dependency, with config in the conventional place. Install the accessibility linter, if there is one, alongside the main linter, and run it as part of the lint command rather than adding a new one.
+2. **Install and configure** each tool as a development dependency, with config in the conventional place. Install the accessibility linter, if there is one, alongside the main linter, and run it as part of the lint command rather than adding a new one. After the installs, run `bin/audit-dependencies` again and handle failures as in phase 2.
 3. **Add one real example test per category** (a unit test of the hello world code, an e2e test that loads the app or runs the CLI) so every command proves it works. The example e2e test waits only through the e2e tool's built in waiting, as listed under the stack's **E2e waiting** in `references/stacks.md`, never with a sleep or a fixed timeout, so later tests copy a good pattern. Fix any lint errors the linter reports in the generated code, accessibility ones included, rather than disabling the rule.
 4. **Wire up commands** using the stack's task runner from `references/stacks.md`. The required set is: lint, auto fix, unit, e2e, coverage, `check` (everything except e2e, plus `bin/check-dependencies`) and `check:all` or equivalent (everything including e2e). Run every one of them and confirm each passes. Do not claim a command works without having run it.
 5. **Update bin/setup and the install skill**: add anything the testing tools need to `bin/setup` (browser binaries for Playwright, for example), and make its verify step run `check`. Rerun it from a clean state as in phase 3. Add a dated entry for the testing choices to `.agents/skills/install/decision_log.txt`, including any category the user skipped and why.

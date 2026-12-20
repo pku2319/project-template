@@ -1,0 +1,5 @@
+exit 1
+from-git git+https://github.com/acme/from-git.git#abc (bun.lock) does not come from the npm registry
+from-host 1.0.0 (bun.lock) does not come from registry.npmjs.org
+no-hash 1.0.0 (bun.lock) has no integrity hash
+! ms 2.1.3

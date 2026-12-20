@@ -1,0 +1,17 @@
+{
+  "lockfileVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "app",
+    },
+  },
+  "packages": {
+    "from-git": ["from-git@git+https://github.com/acme/from-git.git#abc", {}, "abc"],
+
+    "from-host": ["from-host@1.0.0", "https://npm.example.com/from-host-1.0.0.tgz", {}, "sha512-x"],
+
+    "ms": ["ms@2.1.3", "", {}, "sha512-x"],
+
+    "no-hash": ["no-hash@1.0.0", "", {}, ""],
+  }
+}

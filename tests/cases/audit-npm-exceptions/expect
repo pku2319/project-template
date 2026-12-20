@@ -1,0 +1,3 @@
+Dependency audit passed for 2 packages.
+the exception for minimist@1.2.5 (CVE-2021-44906) in bin/audit-dependencies.allow was due another look on 2026-12-01
+! the exception for fsevents

@@ -28,6 +28,8 @@ Every direct dependency also follows two more:
 
 `bin/check-dependencies` fails on any break of rules 1 and 2 and warns about rule 4. It runs as part of `{{CHECK_COMMAND}}`, and as a Claude Code hook after any command or edit that changes dependencies. {{ENFORCEMENT}}
 
+`bin/audit-dependencies` checks where packages come from and what is known about them, for every package in the lockfiles (see Audit failures). `.github/workflows/dependencies.yml` runs both checks on GitHub when dependencies change and once a week. Run the audit yourself after any change to dependencies, with `bin/audit-dependencies --base <main branch>` so only what you changed counts as new.
+
 Never lower, remove or bypass these settings or checks yourself.
 
 ## Adding a library
@@ -52,7 +54,7 @@ Never lower, remove or bypass these settings or checks yourself.
    - Major upgrades, the language runtime and the framework need the user to agree. Finish the patch and minor upgrades first, then ask about all of these together at the end.
    - Anything still held back after that goes in the decision log (see Records).
 6. **Write code for the installed version.** Read that version's documentation or changelog rather than relying on memory, since APIs change between major releases.
-7. **Finish the setup change.** Follow the install skill so `bin/setup` handles the new library, then run `{{CHECK_COMMAND}}`.
+7. **Finish the setup change.** Follow the install skill so `bin/setup` handles the new library, then run `{{CHECK_COMMAND}}` and `bin/audit-dependencies --base <main branch>`.
 
 ## Upgrading a library
 
@@ -67,6 +69,23 @@ Before removing it, run `bin/dependency-report <package> --removing`. It lists d
 ## Finished libraries
 
 Some libraries are complete and rarely need a release. Rule 4 does not apply to a library with a finished library note. {{FINISHED_NOTE}} `bin/check-dependencies` and the report read the note, so keep its wording. Add one only with the user's agreement, and whenever such a library would otherwise fail rule 4, give the note as the reason in the final report.
+
+## Audit failures
+
+| `bin/audit-dependencies` says | What to do |
+| --- | --- |
+| reported as malware | Stop and tell the user at once, with the advisory. Do not install or run anything. If it was already installed, the machine and any secrets on it may be compromised. Move to a version the advisory does not list, or remove the package. There is no exception for malware. |
+| does not come from the official registry, downloads a different package or version, or is replaced by a local folder | Find out how the entry got into the lockfile. Use the registry release instead. If the project needs this source, ask the user. |
+| has no hash | Regenerate the lockfile with the package manager. Do not write a hash by hand. |
+| has known vulnerability | Move to a version that fixes it (see Upgrading). If there is none, look for an alternative, or ask the user. |
+| runs an install script, or has no wheel | Read what the script does, tell the user, and let them decide. |
+| could not get an answer from OSV | Run it again. It fails on purpose, since nothing was checked. |
+
+With `--base`, vulnerabilities in packages the change did not touch are only warnings. Without it, as in the weekly run, they are failures.
+
+Once the user approves an exception, add a line to `bin/audit-dependencies.allow`: `<name>@<version>  <advisory id | install-script | source>  <reason>  <YYYY-MM-DD to look at it again>`. `source` covers a missing hash too. It applies to that version only, and the audit warns once the date has passed.
+
+If the project starts using another package manager, the audit needs its file in `bin/lib/audit/`, from `skills/new-project/references/scripts/audit/` in project-template (see the last line of `README.md`). Add its manifest and lockfile to the paths in `.github/workflows/dependencies.yml` too.
 
 ## Records
 
@@ -98,4 +117,5 @@ Ask the user before going further when:
 - the user named a library that something installed already covers;
 - what already covers the use case fails rule 4 or 5;
 - a release under 3 days old may fix a security problem;
+- the audit reports malware, an install script, a source outside the registry, or a vulnerability with no fixed version;
 - major, runtime or framework upgrades are pending. Ask about these together, at the end.

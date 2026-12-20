@@ -7,7 +7,8 @@
 #
 # Each case in tests/cases/<case>/ has:
 #   project/   files copied into a fresh project folder
-#   case       settings: fixtures=<set in tests/fixtures>, now=<ISO time>
+#   case       settings: fixtures=<set in tests/fixtures>, now=<ISO time>,
+#              audit=<files from scripts/audit to copy, separated by spaces>
 #   commands   one command per line, run in order from the project folder;
 #              a line starting with "offline " runs with no saved responses
 #   stdin      optional input for the last command
@@ -34,10 +35,11 @@ fi
 failed=0
 for name in "${cases[@]}"; do
   dir=$root/tests/cases/$name
-  fixtures='' now=''
+  fixtures='' now='' audit=''
   while IFS='=' read -r key value; do
     case $key in
       fixtures) fixtures=$root/tests/fixtures/$value ;;
+      audit) audit=$value ;;
       now) now=$(jq -rn --arg d "$value" '$d | fromdateiso8601') ;;
     esac
   done <"$dir/case"
@@ -45,8 +47,10 @@ for name in "${cases[@]}"; do
   project=$(mktemp -d)
   cp -R "$dir/project/." "$project/"
   mkdir -p "$project/bin/lib"
-  cp "$scripts/check-dependencies" "$scripts/dependency-report" "$project/bin/"
+  cp "$scripts/check-dependencies" "$scripts/dependency-report" "$scripts/audit-dependencies" "$project/bin/"
   cp "$scripts/lib/dependencies.bash" "$project/bin/lib/"
+  mkdir -p "$project/bin/lib/audit"
+  for pm in $audit; do cp "$scripts/audit/$pm.bash" "$project/bin/lib/audit/"; done
 
   output='' status=0
   while IFS= read -r command; do

@@ -1,0 +1,6 @@
+exit 1
+  - fsevents 2.3.3 (package-lock.json) runs an install script
+  - minimist 1.2.5 (package-lock.json) has known vulnerability GHSA-xvch-5gv4-984h (critical severity)
+Warnings:
+ansi-regex 5.0.0 (package-lock.json) has known vulnerability
+! esbuild 0.28.0 (package-lock.json) runs

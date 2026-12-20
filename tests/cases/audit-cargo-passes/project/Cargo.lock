@@ -1,0 +1,18 @@
+version = 4
+
+[[package]]
+name = "app"
+version = "0.1.0"
+
+[[package]]
+name = "itoa"
+version = "1.0.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00"
+
+[[package]]
+name = "lazy_static"
+version = "1.5.0"
+source = "sparse+https://index.crates.io/"
+checksum = "00"
+

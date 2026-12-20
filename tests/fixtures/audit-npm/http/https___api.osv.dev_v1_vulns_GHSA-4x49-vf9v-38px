@@ -1,0 +1,12 @@
+{
+  "id": "GHSA-4x49-vf9v-38px",
+  "aliases": [
+    "CVE-2025-59144",
+    "GHSA-8mgj-vmr8-frr6",
+    "MAL-2025-46974"
+  ],
+  "summary": "debug@4.4.2 contains malware after npm account takeover",
+  "database_specific": {
+    "severity": "HIGH"
+  }
+}

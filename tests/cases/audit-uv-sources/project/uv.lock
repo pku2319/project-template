@@ -1,0 +1,69 @@
+version = 1
+revision = 5
+requires-python = ">=3.15"
+
+[[package]]
+name = "from-git"
+version = "1.0.0"
+source = { git = "https://github.com/acme/from-git#abc" }
+
+[[package]]
+name = "from-host"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/from-host-1.0.0.tar.gz", hash = "sha256:00", size = 1 }
+wheels = [
+    { url = "https://example.com/from-host-1.0.0-py3-none-any.whl", hash = "sha256:00", size = 1 },
+]
+
+[[package]]
+name = "from-index"
+version = "1.0.0"
+source = { registry = "https://pypi.example.com/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/from-index-1.0.0.tar.gz", hash = "sha256:00", size = 1 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/aa/from-index-1.0.0-py3-none-any.whl", hash = "sha256:00", size = 1 },
+]
+
+[[package]]
+name = "zipp"
+version = "3.18.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/zipp-3.18.0.tar.gz", hash = "sha256:00", size = 1 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/aa/zipp-3.18.0-py3-none-any.whl", hash = "sha256:00", size = 1 },
+]
+
+[[package]]
+name = "no-hash"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/no-hash-1.0.0.tar.gz", size = 1 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/aa/no-hash-1.0.0-py3-none-any.whl", size = 1 },
+]
+
+[[package]]
+name = "no-wheel"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/no-wheel-1.0.0.tar.gz", hash = "sha256:00", size = 1 }
+
+[[package]]
+name = "six"
+version = "1.17.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/six-1.17.0.tar.gz", hash = "sha256:00", size = 1 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/aa/six-1.17.0-py3-none-any.whl", hash = "sha256:00", size = 1 },
+]
+
+[[package]]
+name = "app"
+version = "0.1.0"
+source = { editable = "." }
+
+[package.metadata]
+requires-dist = [
+    { name = "six", specifier = ">=1.17.0" },
+]
