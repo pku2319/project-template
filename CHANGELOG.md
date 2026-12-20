@@ -6,6 +6,8 @@ The current version is in `skills/new-project/VERSION`, and every generated proj
 
 ## Unreleased
 
+## 0.3.1 (2026-12-20)
+
 - Generated projects get `bin/audit-dependencies`, which checks every package in the lockfile for malware, untrusted sources, missing hashes, known vulnerabilities and install scripts, and a GitHub Actions workflow that runs it with `bin/check-dependencies` when dependencies change and once a week.
 
 ## 0.3.0 (2026-11-17)
